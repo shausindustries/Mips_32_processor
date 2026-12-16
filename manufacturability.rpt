@@ -1,0 +1,17 @@
+Design Name: mips
+Run Directory: /openlane/designs/mips/runs/RUN_2026.01.19_20.50.40
+----------------------------------------
+
+Magic DRC Summary:
+Source: /openlane/designs/mips/runs/RUN_2026.01.19_20.50.40/reports/signoff/drc.rpt
+Total Magic DRC violations is 0
+----------------------------------------
+
+LVS Summary:
+Source: /openlane/designs/mips/runs/RUN_2026.01.19_20.50.40/logs/signoff/41-mips.lef.lvs.log
+Number of nets: 12749                      |Number of nets: 12749                      
+Design is LVS clean.
+----------------------------------------
+
+Antenna Summary:
+No antenna report found.
