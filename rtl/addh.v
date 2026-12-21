@@ -15,5 +15,5 @@ assign o1 = v11 + v21;
 assign o2 = v12 + v22;
 
 assign out = {o2,o1};
-assign cdb = {tg,out};
+assign cdb = (tg != 4'b0000) ? {tg, out} : 36'b0;
 endmodule

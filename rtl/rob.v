@@ -28,6 +28,10 @@ begin
     if (rst || clr) begin
         ip_ptr <= 4'b000;
         op_ptr <= 4'b000;
+        empty <= 1'b1;
+        full <= 1'b0;
+        w <= 1'b0;
+        commit <= 1'b0;
         for (i = 0; i<16 ; i = i+1) begin
             opc[i] <= 6'b000000;
             tag[i] <= 4'b0000;
@@ -42,7 +46,7 @@ begin
         opc[ip_ptr] <= op;
         rd[ip_ptr] <= dr;
         rec_path[ip_ptr] <= rec_adr;
-        tag[ip_ptr] <= {1'b0, ip_ptr} + 1'b1; 
+        tag[ip_ptr] = {1'b0, ip_ptr} + 1'b1; 
         rn = tag[ip_ptr];
 
         ip_ptr <= ip_ptr + 1'b1;
@@ -52,11 +56,11 @@ begin
                 if (opc[j] == 6'b000100 || opc[j] == 6'b000101) begin
                     m[j] <= brn;
                 end
-                value[cdb[35:32]] <= cdb[31:0];
-                ready[cdb[35:32]] <= 1'b1;
+                value[j] <= cdb[31:0];
+                ready[j] <= 1'b1;
                 end
             else begin
-                ready[tag[j]] <= 1'b0;
+                //ready[tag[j]] <= 1'b0;
             end
 
         if (ip_ptr == 3'b111) begin
@@ -89,7 +93,7 @@ begin
                 op_ptr <= op_ptr + 1'b1;
             end 
             else begin
-                out <= {dr[op_ptr],value[op_ptr]};
+                out <= {rd[op_ptr],value[op_ptr]};
                 w <= 1'b0;
                 op_ptr <= op_ptr + 1'b1;
             end
@@ -100,12 +104,6 @@ begin
             end
             else begin
                 empty <= 1'b0;
-            end
-
-            if (clr == 1'b1) begin
-                for (i=0; i<16; i=i+1) begin
-                    
-                end
             end
         end
     end

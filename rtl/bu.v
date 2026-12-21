@@ -5,27 +5,17 @@ input [3:0]tag;
 output reg [35:0]cdb;
 output reg brsig;
 
-always@ (*) begin
-    if (in1 == in2) begin
+always @(*) begin
+    brsig = 1'b0;
+    cdb = 36'b0;
+    if (tag != 4'b0000) begin
+        cdb = {tag, imm};
         if (op == 6'b000100) begin
-            brsig <= 1'b1;
-            cdb <= {tag,imm};
+            brsig = (in1 == in2);
         end
-        else begin
-            brsig <= 1'b0;
-            cdb <= {tag,imm};
+        else if (op == 6'b000101) begin
+            brsig = (in1 != in2);
         end
     end
-    else begin
-        if (op == 6'b000100) begin
-            brsig <= 1'b0;
-            cdb <= {tag,imm};
-        end
-        else begin
-            brsig <= 1'b1;
-            cdb <= {tag,imm};
-        end
-    end
-    
 end
 endmodule

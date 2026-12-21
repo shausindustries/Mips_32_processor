@@ -5,6 +5,8 @@ output reg [31:0]a,b;
 
 always@ (*)
 begin
+    a = 32'b0;
+    b = 32'b0;
     case (sel)
         0 : a = in;
         1 : b = in;

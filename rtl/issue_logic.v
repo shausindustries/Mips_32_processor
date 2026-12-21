@@ -14,6 +14,13 @@ output reg [3:0]aqj,aqk,atag,bqj,bqk,btag,ldqj,ldqk,ldtag,swqk,swqj,swtag,mtag,m
 dqk,stag,sqj,sqk;
 always@ (*)
 begin
+    atag = 4'b0000;
+    btag = 4'b0000;
+    ldtag = 4'b0000;
+    swtag = 4'b0000;
+    mtag = 4'b0000;
+    dtag = 4'b0000;
+    stag = 4'b0000;
     if (adr | adi) begin
         if (rdya) begin
             atag = tag;
@@ -66,7 +73,7 @@ begin
             bvk = vk;
             bqj = qj;
             bqk = qk;
-            ba = a;
+            ba = addr_in + 32'd4 + (a << 2);;
             addr_out = addr_in;
         end
     end

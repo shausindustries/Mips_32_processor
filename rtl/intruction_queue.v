@@ -5,14 +5,21 @@ output ready, empty;
 output reg [63:0]out;
 
 reg [63:0] mem [0:7];
+
 reg [2:0] op_ptr;
 reg [2:0] ip_ptr;
 
+integer i;
+
 assign empty = (op_ptr == ip_ptr) ? 1'b1 : 1'b0;
 assign ready = ((ip_ptr == 3'b111) && (op_ptr != ip_ptr)) ? 1'b0 : 1'b1; 
+
 always@ (posedge clk)
 begin
     if (rst) begin
+        for (i=0; i<8; i=i+1) begin
+            mem[i] <= 64'h0;
+        end
         ip_ptr <= 3'b0;
         op_ptr <= 3'b0;
     end

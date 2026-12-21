@@ -8,8 +8,9 @@ input clk,clr;
 output reg ready;
 output reg [3:0]qko;
 output reg [31:0]vko,addro;
-output reg [31:0]opa,opb,opc;
-output reg [4:0]tag;
+output reg [31:0]opa,opb;
+output reg [5:0]opc;
+output reg [3:0]tag;
 
 reg [3:0] num [0:8];
 reg [5:0] opr [0:8];
@@ -22,109 +23,148 @@ reg wtj [0:8];
 reg wtk [0:8];
 
 integer i;
+integer free_count;
+reg loaded;
+reg fired;
 
 always @(posedge clk) begin
     if (clr) begin
-        for (i = 0; i <= 2; i = i + 1) begin
-            num[i] <= rn;
-            opr[i] <= op;
-            qj[i] <= q1;
-            qk[i] <= q2;
-            vj[i] <= rd1;
-            vk[i] <= rd2;
-            addr[i] <= a;
+        ready <= 1'b1;
+        tag <= 4'b0000;
+        opa <= 32'b0;
+        opb <= 32'b0;
+        opc <= 6'b000000;
+        qko <= 4'b0000;
+        vko <= 32'b0;
+        addro <= 32'b0;
+        for (i = 0; i < 9; i = i + 1) begin
+            num[i] <= 4'b0000;
+            opr[i] <= 6'b000000;
+            qj[i] <= 4'b0000;
+            qk[i] <= 4'b0000;
+            vj[i] <= 32'b0;
+            vk[i] <= 32'b0;
+            addr[i] <= 32'b0;
+            wtj[i] <= 1'b1;
+            wtk[i] <= 1'b1;
+        end
     end
-end
     else begin
-        for (i = 0; i <= 2; i = i + 1) begin
-            num[i] <= rn;
-            opr[i] <= op;
-            qj[i] <= q1;
-            qk[i] <= q2;
-            vj[i] <= rd1;
-            vk[i] <= rd2;
-            addr[i] <= a;
+        loaded = 1'b0;
+        if (rn != 4'b0000) begin
+            for (i = 0; i < 9; i = i + 1) begin
+                if (!loaded && num[i] == 4'b0000) begin
+                    num[i] <= rn;
+                    opr[i] <= op;
+                    addr[i] <= a;
 
-            if (qj[i] == cdb[35:32]) begin
-                vj[i] <= cdb[31:0];
-                wtj[i] <= 1'b0;
-            end
+                    if (q1 != 4'b0000 && q1 == cdb[35:32]) begin
+                        vj[i] <= cdb[31:0];
+                        qj[i] <= 4'b0000;
+                        wtj[i] <= 1'b0;
+                    end else begin
+                        vj[i] <= rd1;
+                        qj[i] <= q1;
+                        wtj[i] <= (q1 != 4'b0000);
+                    end
 
-            else if (qk[i] == cdb[35:32]) begin
-                vk[i] <= cdb[31:0];
-                wtk[i] <= 1'b0;
-                end
-            
-            else if (qj[i] == 4'b0000) begin
-                wtj[i] <= 1'b0;
-            end
+                    if (q2 != 4'b0000 && q2 == cdb[35:32]) begin
+                        vk[i] <= cdb[31:0];
+                        qk[i] <= 4'b0000;
+                        wtk[i] <= 1'b0;
+                    end else begin
+                        vk[i] <= rd2;
+                        qk[i] <= q2;
+                        wtk[i] <= (q2 != 4'b0000);
+                    end
 
-            else if (qk[i] == 4'b0000) begin
-                wtk[i] <= 1'b0;
-            end
-
-            else begin
-                wtk[i] <= 1'b1;
-                wtj[i] <= 1'b1;
-                end
-            
-            if (opr[i] == 6'b000000 || opr[i] == 6'b000010 || opr[i] == 6'b100000 || opr[i] == 6'b100010) begin
-                if (wtj[i] == 1'b0 && wtk[i] == 1'b0) begin
-                    opa <= vj[i];
-                    opb <= vk[i];
-                    tag <= num[i];
-                    ready <= 1'b1;
-                    opc <= opr[i];
-                end
-                else begin
-                    ready <= 1'b0;
-                end
-                end
-            else if (opr[i] == 6'b101011) begin
-                if (wtj[i] == 1'b0 && wtk[i] == 1'b0) begin
-                    opa <= vj[i];
-                    opb <= addr[i];
-                    tag <= num[i];
-                    qko <= 4'b0000;
-                    vko <= vk[i];
-                    ready <= 1'b1;
-                end
-                else if (wtj[i] == 1'b0 && wtk[i] == 1'b1) begin
-                    opa <= vj[i];
-                    opb <= addr[i];
-                    tag <= num[i];
-                    qko <= qk[i];
-                    ready <= 1'b1;
-                end
-                else begin
-                    ready <= 1'b0;
-                end
-            end
-            else if (opr[i] == 6'b000100 || opr[i] == 6'b000101) begin
-                if (wtj[i] == 1'b0 && wtk[i] == 1'b0) begin
-                    opa <= vj[i];
-                    opb <= vk[i];
-                    tag <= num[i];
-                    addro <= addr[i];
-                    opc <= opr[i];
-                    ready <= 1'b1;
-                end
-                else begin
-                    ready <= 1'b0;
-                end
-            end
-            else begin
-                if (wtj[i] == 1'b0) begin
-                    opa <= vj[i];
-                    opb <= addr[i];
-                    tag <= num[i];
-                    ready <= 1'b1;
-                end
-                else begin
-                    ready <= 1'b0;
+                    loaded = 1'b1;
                 end
             end
         end
+        for (i = 0; i < 9; i = i + 1) begin
+            if (num[i] != 4'b0000) begin
+                if (qj[i] != 4'b0000 && qj[i] == cdb[35:32]) begin
+                    vj[i] <= cdb[31:0];
+                    qj[i] <= 4'b0000;
+                    wtj[i] <= 1'b0;
+                end
+                if (qk[i] != 4'b0000 && qk[i] == cdb[35:32]) begin
+                    vk[i] <= cdb[31:0];
+                    qk[i] <= 4'b0000;
+                    wtk[i] <= 1'b0;
+                end
+            end
+        end
+        fired = 1'b0;
+        if (!((opc == 6'b000100 || opc == 6'b000101) && tag != 4'b0000 && cdb[35:32] != tag)) begin
+            tag <= 4'b0000;
+            for (i = 0; i < 9; i = i + 1) begin
+                if (!fired && num[i] != 4'b0000) begin
+                    if (opr[i] == 6'b000000 || opr[i] == 6'b000010 || opr[i] == 6'b100000 || opr[i] == 6'b100010) begin
+                        if (wtj[i] == 1'b0 && wtk[i] == 1'b0) begin
+                            opa <= vj[i];
+                            opb <= vk[i];
+                            tag <= num[i];
+                            opc <= opr[i];
+                            num[i] <= 4'b0000;
+                            fired = 1'b1;
+                        end
+                    end
+                    else if (opr[i] == 6'b101011) begin
+                        if (wtj[i] == 1'b0 && wtk[i] == 1'b0) begin
+                            opa <= vj[i];
+                            opb <= addr[i];
+                            tag <= num[i];
+                            qko <= 4'b0000;
+                            vko <= vk[i];
+                            num[i] <= 4'b0000;
+                            fired = 1'b1;
+                        end
+                        else if (wtj[i] == 1'b0 && wtk[i] == 1'b1) begin
+                            opa <= vj[i];
+                            opb <= addr[i];
+                            tag <= num[i];
+                            if (qk[i] == cdb[35:32] && cdb[35:32] != 4'b0000) begin
+                                qko <= 4'b0000;
+                                vko <= cdb[31:0];
+                            end else begin
+                                qko <= qk[i];
+                            end
+                            num[i] <= 4'b0000;
+                            fired = 1'b1;
+                        end
+                    end
+                    else if (opr[i] == 6'b000100 || opr[i] == 6'b000101) begin
+                        if (wtj[i] == 1'b0 && wtk[i] == 1'b0) begin
+                            opa <= vj[i];
+                            opb <= vk[i];
+                            tag <= num[i];
+                            addro <= addr[i];
+                            opc <= opr[i];
+                            num[i] <= 4'b0000;
+                            fired = 1'b1;
+                        end
+                    end
+                    else begin
+                        if (wtj[i] == 1'b0) begin
+                            opa <= vj[i];
+                            opb <= addr[i];
+                            tag <= num[i];
+                            num[i] <= 4'b0000;
+                            fired = 1'b1;
+                        end
+                    end
+                end
+            end
+        end
+        free_count = 0;
+        for (i = 0; i < 9; i = i + 1) begin
+            if (num[i] == 4'b0000) begin
+                free_count = free_count + 1;
+            end
+        end
+        ready <= ((free_count - loaded + fired) > 0);
     end
-    end
+end
 endmodule

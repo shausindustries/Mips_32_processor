@@ -20,6 +20,6 @@ assign o2 = v12 + v22;
 assign o3 = v13 + v23;
 assign o4 = v14 + v24;
 
-assign out = {o4,o3,o2,o1};
-assign cdb = {tg,out};
+assign out = {o1,o2,o3,o4};
+assign cdb = (tg != 4'b0000) ? {tg, out} : 36'b0;
 endmodule
