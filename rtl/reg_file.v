@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
-module reg_file(a1,a2,a3,wq3,wd3,rd1,rd2,clk,we3,rst,q1,q2,wqe);
-input [4:0]a1,a2,a3;
+module reg_file(a1,a2,a3,wq3,wd3,rd1,rd2,clk,we3,rst,q1,q2,wqe,aq3);
+input [4:0]a1,a2,a3,aq3;
 input [31:0]wd3;
 input [3:0]wq3;
 input clk,we3,rst,wqe;
@@ -36,7 +36,7 @@ always@ (negedge clk)
                     rd1 <= mem[a1];
                     q1 <= 4'b0000;
                 end
-                else if (qi[a1] < 4'b1001 && qi[a1] != 4'b0000) begin
+                else if (qi[a1] != 4'b0000) begin
                     q1 <= qi[a1];
                 end
             end
@@ -49,15 +49,21 @@ always@ (negedge clk)
                     rd2 <= mem[a2];
                     q2 <= 4'b0000;
                 end
-                else if (qi[a2] < 4'b1001 && qi[a2] != 4'b0000) begin
+                else if (qi[a2] != 4'b0000) begin
                     q2 <= qi[a2];
                 end
             end
+            /*
             if (we3 == 1'b1 && wqe == 1'b0 || we3 == 1'b1 && wqe == 1'b1) begin
                 mem[a3] <= wd3; 
-                qi[a3] <= 4'b0000; end
-            else if (we3 == 1'b0 && wqe == 1'b1) begin
-                qi[a3] <= wq3; end
+                qi[a3] <= 4'b0000; end*/
+            if (we3 == 1'b1) begin
+                mem[a3] <= wd3;
+                qi[a3] <= 4'b0000;
+            end
+            if (wqe == 1'b1) begin
+                qi[aq3] <= wq3;
+            end
             
         end
     end

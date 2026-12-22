@@ -12,7 +12,8 @@ wire [3:0] tag_rob,qj,qk,aqj,aqk,atag,bqj,bqk,btag,ldqj,ldqk,ldtag,swqk,swqj,swt
 dtag,dqj,dqk,stag,sqj,sqk,autag,lutag,lbtag,sbtag,sutag,qkrs,qksb,swtg,butag,pstag,patag,paqj,
 paqk,psqj,psqk,padtag,psbtag,sbb_tag,sbh_tag,adb_tag,adh_tag;
 wire [4:0] ds_reg,fd_reg,pack_r1,pack_r2,a3_port;
-wire [5:0] aop,bop,ldop,swop,mop,dop,sop,brop,paop,psop,r5op,r6op;
+wire [5:0] aop,bop,ldop,swop,mop,dop,sop,brop,r5op,r6op;
+wire [6:0]paop,psop;
 wire [31:0] bmo,smo,jmo,pc_op,instr,nia,ins,addr,vj,vk,imm,br_addr,avj,avk,aa,bvj,bvk,ba,ldvj,
 ldvk,lda,swvj,swvk,swa,mvj,mvk,ma,dvj,dvk,da,svj,svk,sa,adopa,adopb,ldopa,ldopb,mem_addr_ld,
 jlabel,swopa,swopb,mem_addr_sw,vkrs,vksb,lsab,lsdb,dtmem,adrmem,bdaddr,bta,cbtg,intg,bopa,bopb,
@@ -34,13 +35,14 @@ mux_32 jump_mux (.a(smo),.b(jlabel),.sel(j),.o(jmo));
 mux_32 branch_mux (.a(jmo),.b(rec_path),.sel(mispredict),.o(bmo));
 
 ins_mem im (.a(pc_op),.rd(instr));
-intruction_queue iq (.in({pc_op,instr}),.out(in_pkg),.clk(clk),.rst(rst),.ready(),.empty());
+intruction_queue iq (.in({pc_op,instr}),.out(in_pkg),.clk(clk),.rst(rst | mispredict),
+.ready(),.empty());
 
 p_mux sr1 (.a(ins[25:21]),.b(ins[24:20]),.sel(pack),.o(pack_r1));
 p_mux sr2 (.a(ins[20:16]),.b(ins[19:15]),.sel(pack),.o(pack_r2));
-p_mux sr3 (.a(fd_reg),.b(rob_out[36:32]),.o(a3_port),.sel(commit));
-reg_file rf (.a1(pack_r1),.a2(pack_r2),.a3(a3_port),.rd1(vj),.rd2(vk),.wd3(rob_out[31:0]),
-.wq3(tag_rob),.q1(qj),.q2(qk),.clk(clk),.we3(commit),.wqe(((wq|pack) & (~(full)))),.rst(rst));
+reg_file rf (.a1(pack_r1),.a2(pack_r2),.a3(rob_out[36:32]),.rd1(vj),.rd2(vk),.wd3(rob_out[31:0]),
+.wq3(tag_rob),.q1(qj),.q2(qk),.clk(clk),.we3(commit),.wqe(((wq|pack) & (~(full)))),.rst(rst),
+.aq3(fd_reg));
 
 sign_extend se1 (.in(ins[15:0]),.out(imm));
 
@@ -48,7 +50,7 @@ p_mux dest_reg (.a(ins[20:16]),.b(ins[15:11]),.sel(dr),.o(ds_reg));
 p_mux pk_reg (.a(ds_reg),.b(ins[11:7]),.o(fd_reg),.sel(pack));
 rob r (.dr(fd_reg),.rn(tag_rob),.rst(rst),.clk(clk),.out(rob_out),.cdb(cdb),.commit(commit),
 .empty(emp),.full(full),.w(memw),.tg(swtg),.op(ins[31:26]),.ins_adr(intg),.br_adr(cbtg),
-.rec_adr(br_addr),.brn(brn),.mi(btnt));
+.rec_adr(br_addr),.brn(brn),.mi(btnt),.clr(mispredict));
 
 controlunit cu (.op(ins[31:26]),.func(ins[5:0]),.dr(dr),.wq(wq),.mulr(mulr),.adr(adr),
 .subr(subr),.divr(divr),.ld(ld),.sw(sw),.beq(beq),.bne(bne),.adi(adi));
@@ -65,19 +67,20 @@ issue_logic il (.rdya(rdya),.rdyb(rdyb),.rdys(rdys),.rdyld(rdyl),.rdysw(rdys),.a
 
 //Add
 reservation_station r1 (.rn(atag),.op(aop),.q1(aqj),.q2(aqk),.rd1(avj),.rd2(avk),.a(aa),.opa(adopa),
-.opb(adopb),.tag(autag),.cdb(cdb),.clk(clk),.ready(rdya),.clr(rst));
+.opb(adopb),.tag(autag),.cdb(cdb),.clk(clk),.ready(rdya),.clr(rst | mispredict));
 int_add ia (.opa(adopa),.opb(adopb),.tag(autag),.cdb(cdb_add));
 
 //Load
 reservation_station r2 (.rn(ldtag),.op(ldop),.q1(ldqj),.q2(ldqk),.rd1(ldvj),.rd2(ldvk),.clk(clk),
-.a(lda),.tag(lutag),.opa(ldopa),.opb(ldopb),.cdb(cdb),.ready(rdyl),.clr(rst));
+.a(lda),.tag(lutag),.opa(ldopa),.opb(ldopb),.cdb(cdb),.ready(rdyl),.clr(rst | mispredict));
 addr_unit_ld au1 (.a(ldopa),.b(ldopb),.mem_adr(mem_addr_ld),.tag_out(lbtag),.tag(lutag));
 lb buffer1 (.clk(clk),.in(mem_addr_ld),.cdb(cdb_ld),.swa(lsab),.tg(lbtag),.ready(rdylb),.sbdata(lsdb),
 .di(di),.addr(adrmem),.memdata(dtmem),.rst(rst));
 
 //Store
 reservation_station r3 (.rn(swtag),.op(swop),.q1(swqj),.q2(swqk),.rd1(swvj),.rd2(swvk),.clk(clk),
-.a(swa),.tag(sutag),.opa(swopa),.opb(swopb),.cdb(cdb),.ready(rdys),.qko(qkrs),.vko(vkrs),.clr(rst));
+.a(swa),.tag(sutag),.opa(swopa),.opb(swopb),.cdb(cdb),.ready(rdys),.qko(qkrs),.vko(vkrs),
+.clr(rst | mispredict));
 addr_unit_sw au2 (.a(swopa),.b(swopb),.tg(sutag),.tgo(sbtag),.qk(qkrs),.vk(vkrs),.qko(qksb),
 .vko(vksb),.addr_out(mem_addr_sw));
 sb buffer2 (.clk(clk),.a(mem_addr_sw),.out(mem_pkg),.tg(sbtag),.qk(qksb),.vk(vksb),.swa(lsab),
@@ -98,7 +101,8 @@ bht bb (.mis_ind(intg[31:28]),.mis_ver(intg[26:0]),.bta({{16{instr[15]}},instr[1
 .miss(mispredict),.recovery(rec_path),.rst(rst),.clk(clk));
 
 reservation_station r4 (.rn(btag),.op(bop),.q1(bqj),.q2(bqk),.rd1(bvj),.rd2(bvk),.clk(clk),
-.a(ba),.tag(butag),.opa(bopa),.opb(bopb),.cdb(cdb),.ready(rdyb),.addro(btadr),.opc(brop),.clr(rst));
+.a(ba),.tag(butag),.opa(bopa),.opb(bopb),.cdb(cdb),.ready(rdyb),.addro(btadr),.opc(brop),
+.clr(rst | mispredict));
 bu bru (.in1(bopa),.in2(bopb),.imm(btadr),.cdb(cdb_br),.tag(butag),.brsig(brn),.op(brop));
 
 
@@ -115,8 +119,8 @@ simd_issue si1 (.pab(pab),.psh(psh),.psb(psb),.pah(pah),.vj(vj),.vk(vk),.qj(qj),
 .psop(psop),.patag(patag),.pstag(pstag),.psvj(psvj),.psvk(psvk),.psqj(psqj),.psqk(psqk),
 .rdypa(rdypa),.rdyps(rdyps));
 
-reservation_station r5 (.clk(clk),.op(paop),.q1(paqj),.q2(paqk),.rd1(pavj),.rd2(pavk),.opa(paopa),
-.opb(paopb),.rn(patag),.cdb(cdb),.ready(rdypa),.tag(padtag),.opc(r5op),.clr(rst));
+reservation_station r5 (.clk(clk),.op(paop[5:0]),.q1(paqj),.q2(paqk),.rd1(pavj),.rd2(pavk),.opa(paopa),
+.opb(paopb),.rn(patag),.cdb(cdb),.ready(rdypa),.tag(padtag),.opc(r5op),.clr(rst | mispredict));
 packed_logic pl (.op(r5op),.pah(adh));
 dmux_32 d1 (.in(paopa),.a(paba),.b(paha),.sel(adh));
 dmux_32 d2 (.in(paopb),.a(pabb),.b(pahb),.sel(adh));
@@ -124,8 +128,8 @@ f_dmux fdm1 (.sel(adh),.a(adb_tag),.b(adh_tag),.in(padtag));
 addb dlpab (.tg(adb_tag),.opa(paba),.opb(pabb),.cdb(cdb_addb));
 addh dlpah (.opa(paha),.opb(pahb),.cdb(cdb_addh),.tg(adh_tag));
 
-reservation_station r6 (.clk(clk),.op(psop),.rd1(psvj),.rd2(psvk),.q1(psqj),.q2(psqk),.opa(psopa),
-.opb(psopb),.rn(pstag),.cdb(cdb),.ready(rdyps),.tag(psbtag),.opc(r6op),.clr(rst));
+reservation_station r6 (.clk(clk),.op(psop[5:0]),.rd1(psvj),.rd2(psvk),.q1(psqj),.q2(psqk),.opa(psopa),
+.opb(psopb),.rn(pstag),.cdb(cdb),.ready(rdyps),.tag(psbtag),.opc(r6op),.clr(rst | mispredict));
 packed_logic p2 (.op(r6op),.psh(sbh));
 dmux_32 d3 (.in(psopa),.a(psba),.b(psha),.sel(sbh));
 dmux_32 d4 (.in(psopb),.a(psbb),.b(pshb),.sel(sbh));

@@ -7,7 +7,7 @@ output reg brsig;
 
 always @(*) begin
     brsig = 1'b0;
-    cdb = 36'b0;
+    cdb   = 36'b0;
     if (tag != 4'b0000) begin
         cdb = {tag, imm};
         if (op == 6'b000100) begin

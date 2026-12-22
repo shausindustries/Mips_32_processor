@@ -24,9 +24,18 @@ always @(posedge clk) begin
         for (ind=0; ind < 1024; ind = ind + 1) begin
             vd1[ind] = 1'b0;
             vd2[ind] = 1'b0;
+            dirty1[ind] = 1'b0;
+            dirty2[ind] = 1'b0;
         end
+        m <= 1'b0;
+        wr <= 1'b0;
+        inval <= 1'b0;
+        rd <= 32'b0;
+        addr_m <= 32'b0;
+        mwd <= 32'b0;
     end
     else begin
+        wr <= 1'b0;
         if (w == 1'b0) begin
             if (vd1[index] == 1'b1 || vd2[index] == 1'b1) begin
                 if (tag1[index] == addr[31:10]) begin
@@ -162,6 +171,7 @@ always @(posedge clk) begin
                 tag1[index] = addr[31:10];
                 data1[index] = wd;
                 mwd <= data1[index];
+                wr <= 1'b1;
                 vd1[index] = 1'b1;
                 dirty1[index] = 1'b1;
                 lru[index] = 1'b1;
@@ -176,7 +186,6 @@ always @(posedge clk) begin
                 lru[index] = 1'b0;
             end
         end
-    end
     for (ind = 0; ind < 1024; ind = ind + 1) begin
         if (dirty1[ind] == 1'b1) begin
             wr <= 1'b1;
@@ -191,5 +200,6 @@ always @(posedge clk) begin
             dirty2[ind] = 1'b0;
         end
     end
+end
 end
 endmodule

@@ -12,7 +12,7 @@ reg [2:0] ip_ptr;
 integer i;
 
 assign empty = (op_ptr == ip_ptr) ? 1'b1 : 1'b0;
-assign ready = ((ip_ptr == 3'b111) && (op_ptr != ip_ptr)) ? 1'b0 : 1'b1; 
+assign ready = ((ip_ptr + 3'd1) == op_ptr) ? 1'b0 : 1'b1;
 
 always@ (posedge clk)
 begin
@@ -22,6 +22,7 @@ begin
         end
         ip_ptr <= 3'b0;
         op_ptr <= 3'b0;
+        out <= 64'h0;
     end
     else begin
         if (ready) begin

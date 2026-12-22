@@ -2,15 +2,9 @@
 
 module tb_top;
 
-    // -------------------------------------------------------------------------
-    // Simulation Parameters
-    // -------------------------------------------------------------------------
-    localparam integer CLK_PERIOD = 10;   // 100 MHz clock (10 ns)
-    localparam integer SIM_CYCLES = 200;  // Number of clock cycles to run
+    localparam integer CLK_PERIOD = 10;
+    localparam integer SIM_CYCLES = 80;
 
-    // -------------------------------------------------------------------------
-    // DUT Top-Level Signals
-    // -------------------------------------------------------------------------
     reg         clk;
     reg         rst;
     wire [31:0] mem_addr;
@@ -19,9 +13,6 @@ module tb_top;
     wire        cm;
     wire [31:0] mem_rd;
 
-    // -------------------------------------------------------------------------
-    // Instantiate DUT
-    // -------------------------------------------------------------------------
     top dut (
         .clk      (clk),
         .rst      (rst),
@@ -32,28 +23,15 @@ module tb_top;
         .mem_rd   (mem_rd)
     );
 
-    // -------------------------------------------------------------------------
-    // Clock Generation
-    // -------------------------------------------------------------------------
     initial clk = 1'b0;
     always #(CLK_PERIOD / 2) clk = ~clk;
 
-    // -------------------------------------------------------------------------
-    // Reset Bypass
-    // Held inactive (0) so partially implemented reset blocks do not stall
-    // or corrupt state. Change to 1'b1 if your submodules use active-low reset.
-    // -------------------------------------------------------------------------
     initial begin
         rst = 1'b1;
-        #(CLK_PERIOD * 2);
+        #25;
         rst = 1'b0;
     end
 
-    // -------------------------------------------------------------------------
-    // Simple Backing Main Memory (services dm_cache misses & writebacks)
-    // Assumes byte-addressed mem_addr (uses mem_addr[11:2]).
-    // If dm_cache outputs word addresses, change mem_addr[11:2] to mem_addr[9:0].
-    // -------------------------------------------------------------------------
     reg [31:0] main_mem [0:1023];
     integer i;
 
@@ -71,16 +49,12 @@ module tb_top;
         end
     end
 
-    // -------------------------------------------------------------------------
-    // GTKWave Probe Wires (flattened from top for quick waveform inspection)
-    // -------------------------------------------------------------------------
-    // Fetch & Instruction Queue
+    // GTKWave probe wires
     wire [31:0] w_pc            = dut.pc_op;
     wire [31:0] w_fetched_instr = dut.instr;
     wire [31:0] w_iq_pc         = dut.addr;
     wire [31:0] w_iq_instr      = dut.ins;
 
-    // Scalar & Control Decoded Signals
     wire        w_adr           = dut.adr;
     wire        w_subr          = dut.subr;
     wire        w_mulr          = dut.mulr;
@@ -90,14 +64,12 @@ module tb_top;
     wire        w_br            = dut.br;
     wire        w_j             = dut.j;
 
-    // Multimedia SIMD / DLP Decoded Signals
     wire        w_pack          = dut.pack;
     wire        w_pab           = dut.pab;
     wire        w_pah           = dut.pah;
     wire        w_psb           = dut.psb;
     wire        w_psh           = dut.psh;
 
-    // Out-of-Order Issue, CDB Broadcast & ROB Commit
     wire [3:0]  w_rob_tag       = dut.tag_rob;
     wire [4:0]  w_dest_reg      = dut.fd_reg;
     wire [35:0] w_cdb           = dut.cdb;
@@ -108,7 +80,6 @@ module tb_top;
     wire        w_rob_full      = dut.full;
     wire        w_mispredict    = dut.mispredict;
 
-    // Reservation Station Ready Flags
     wire        w_rdy_add       = dut.rdya;
     wire        w_rdy_ld        = dut.rdyl;
     wire        w_rdy_sw        = dut.rdys;
@@ -116,14 +87,83 @@ module tb_top;
     wire        w_rdy_padd      = dut.rdypa;
     wire        w_rdy_psub      = dut.rdyps;
 
-    // -------------------------------------------------------------------------
-    // VCD Waveform Dump & Simulation Run
-    // -------------------------------------------------------------------------
+    // Runtime event monitors
+    reg saw_mispredict;
+    reg saw_mem_w;
+    integer fail_count;
+
+    initial begin
+        saw_mispredict = 1'b0;
+        saw_mem_w      = 1'b0;
+        fail_count     = 0;
+    end
+
+    always @(posedge clk) begin
+        if (!rst) begin
+            if (w_mispredict === 1'b1)
+                saw_mispredict <= 1'b1;
+            if (mem_w === 1'b1)
+                saw_mem_w <= 1'b1;
+        end
+    end
+
+    task check_val;
+        input [127:0] label;
+        input [31:0]  actual;
+        input [31:0]  expected;
+        begin
+            if (actual === expected) begin
+                $display("[PASS] %0s = 0x%08h", label, actual);
+            end
+            else begin
+                $display("[FAIL] %0s = 0x%08h (expected 0x%08h)", label, actual, expected);
+                fail_count = fail_count + 1;
+            end
+        end
+    endtask
+
     initial begin
         $dumpfile("top_wave.vcd");
         $dumpvars(0, tb_top);
 
         repeat (SIM_CYCLES) @(posedge clk);
+
+        $display("\n================ SELF-CHECKING SCOREBOARD ================");
+        check_val("$8  (RAW add)",    dut.rf.mem[8],  32'h0000_000A);
+        check_val("$9  (RAW add)",    dut.rf.mem[9],  32'h0000_0014);
+        check_val("$10 (lw + add)",   dut.rf.mem[10], 32'h0000_0014);
+        check_val("$11 (beq rs)",     dut.rf.mem[11], 32'h0000_0001);
+        check_val("$12 (beq rt)",     dut.rf.mem[12], 32'h0000_0001);
+        check_val("$13 (flushed)",    dut.rf.mem[13], 32'h0000_0000);
+        check_val("$14 (br target)",  dut.rf.mem[14], 32'h0000_0009);
+        check_val("$15 (SIMD op A)",  dut.rf.mem[15], 32'hFFFF_FF80);
+        check_val("$16 (SIMD op B)",  dut.rf.mem[16], 32'h0000_0081);
+        check_val("$17 (PADD.B)",     dut.rf.mem[17], 32'hFFFF_FF01);
+        check_val("$18 (PADD.H)",     dut.rf.mem[18], 32'hFFFF_0001);
+        check_val("$19 (PSUB.B)",     dut.rf.mem[19], 32'h0101_0101);
+        check_val("$20 (PSUB.H)",     dut.rf.mem[20], 32'h0001_0101);
+        check_val("main_mem[0] (sw)", main_mem[0],    32'h0000_000A);
+
+        if (saw_mispredict)
+            $display("[PASS] Branch mispredict redirect observed");
+        else begin
+            $display("[FAIL] Branch mispredict redirect never fired");
+            fail_count = fail_count + 1;
+        end
+
+        if (saw_mem_w)
+            $display("[PASS] Store memory writeback (mem_w) observed");
+        else begin
+            $display("[FAIL] Store memory writeback (mem_w) never fired");
+            fail_count = fail_count + 1;
+        end
+
+        $display("==========================================================");
+        if (fail_count == 0)
+            $display("OVERALL RESULT: PASS (16/16 checks passed)\n");
+        else
+            $display("OVERALL RESULT: FAIL (%0d checks failed)\n", fail_count);
+
         $finish;
     end
 

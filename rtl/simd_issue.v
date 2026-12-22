@@ -10,6 +10,18 @@ output reg [3:0]paqj,paqk,psqk,psqj,patag,pstag;
 
 always@ (*)
 begin
+    patag = 4'b0000;
+    pavj = 32'b0;
+    pavk = 32'b0;
+    paqj = 4'b0000;
+    paqk = 4'b0000;
+    paop = 7'b0;
+    pstag = 4'b0000;
+    psvj = 32'b0;
+    psvk = 32'b0;
+    psqj = 4'b0000;
+    psqk = 4'b0000;
+    psop = 7'b0;
     if (pab | pah) begin
         if (rdypa == 1'b1) begin
             patag = tag;
